@@ -1425,9 +1425,11 @@
     if (name === 'impots') { const ry = Number(ref.slice(0, 4)), ys = ISMODEL ? ISMODEL.years.filter((y) => y.annee < ry) : []; return [['Saisis', ys.filter((y) => y.reel).reduce((a, y) => a + y.is, 0)], ['Estimés (exercices sans saisie)', ys.filter((y) => !y.reel).reduce((a, y) => a + y.is, 0)], ['Total avant la référence', ys.reduce((a, y) => a + y.is, 0)]]; }
     if (name === 'projection') return [['Loyer annuel de l’année de référence', RENT.annualAt(RENT.vy)], ['Loyer annuel un an plus tard', RENT.annualAt(RENT.vy + 1)], ['Loyers des 12 mois suivants', RENT.fwd(0)]];
     if (name === 'versements') return [['Total versé', S.versements.reduce((a, v) => a + n(v.montant), 0)]];
-    const act = S.charges.filter((c) => c.periodicite !== 'ponctuel' && c.debut <= today0() && (!c.fin || c.fin >= today0()));
-    const by = (cat) => act.filter((c) => c.categorie === cat).reduce((a, c) => a + n(c.montant), 0);
-    return [['Copropriété par an', by('copro')], ['Comptable par an', by('comptable')], ['Taxe foncière par an', by('taxe_fonciere')], ['Total en cours par an', act.reduce((a, c) => a + n(c.montant), 0)]];
+    /* Calendriers : ce qu'ils prévoient sur les 12 mois à venir, y compris ceux qui n'ont pas encore commencé. */
+    const cals = S.charges.filter((c) => c.periodicite !== 'ponctuel'), nowI = nowIdx();
+    const prevu = (list) => list.reduce((a, c) => { for (let i = nowI + 1; i <= nowI + 12; i++) a += chargePay(c, i); return a; }, 0);
+    const by = (cat) => prevu(cals.filter((c) => c.categorie === cat));
+    return [['Copropriété, 12 prochains mois', by('copro')], ['Comptable, 12 prochains mois', by('comptable')], ['Taxe foncière, 12 prochains mois', by('taxe_fonciere')], ['Total, 12 prochains mois', prevu(cals)]];
   }
   function wireTable(name) {
     const host = $('#t-' + name), cfg = TABLES[name];
