@@ -140,6 +140,8 @@
   .wrap.wide { max-width: 1400px; }
   .years { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
   .years .btn { padding: 4px 12px; }
+  .cg-marge { max-width: 30rem; margin-bottom: 10px; }
+  .cg-marge .l, .cg-marge .s { min-height: 0; }
   .years .btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 600; }
   table.cg { width: 100%; min-width: 1120px; border-collapse: collapse; table-layout: fixed; font-size: 12px; }
   table.cg th, table.cg td { border: 1px solid var(--line); padding: 0 6px; height: 28px; text-align: right; white-space: nowrap; overflow: hidden; }
@@ -259,6 +261,7 @@
     <section class="card"><h2 id="cg-title">Charges</h2>
       <p class="note">Une année par onglet, comme un tableur. Tape un montant en euros puis Entrée ; les flèches haut et bas changent de ligne, et tu peux coller un bloc copié depuis Excel. Tous les montants sont modifiables, sauf les totaux, la balance et la trésorerie qui se calculent. En <i>italique gris</i> : valeur calculée ou estimée. Une cellule saisie la remplace et ↺ permet d’y revenir pour l’année affichée. Versements, dépôts et travaux sont les mêmes données que dans leurs onglets. La mensualité du prêt se corrige pour tous les mois dans Hypothèses, bloc Prêt.</p>
       <div class="years" id="cg-years"></div>
+      <div class="tile main cg-marge"><div class="l" id="cg-marge-l">Marge</div><b class="v" id="cg-marge-v">—</b><div class="s" id="cg-marge-s"></div></div>
       <p class="note" id="cg-start"></p>
       <div class="tablewrap" id="cg-grid"></div>
       <form class="addline" id="cg-add">
@@ -272,6 +275,12 @@
   </section>
 
   <section class="view" id="v-loyers" data-view="loyers" hidden>
+    <section class="card"><h2>Indices ILC et révision du loyer</h2>
+      <p class="note">Loyer possible à chaque date anniversaire du bail : loyer initial × ILC du 3e trimestre ÷ ILC de référence. À titre indicatif : les loyers prévus et les autres calculs ne changent pas. Le bail et son indice de référence se saisissent dans l’onglet Hypothèses.</p>
+      <p class="note" id="ilc-manque"></p>
+      <div class="tablewrap" id="t-ilc"></div>
+      <p><button class="btn" type="button" id="ilc-maj">Actualiser les indices depuis l’INSEE</button></p>
+      <p class="note" id="ilc-maj-msg" role="status"></p></section>
     <section class="card"><h2>Loyers perçus, année par année</h2>
       <p class="note">Total encaissé sur chaque année civile, sans TVA. L’année en cours court jusqu’à aujourd’hui : les mois suivants sont ceux des loyers prévus. Une année sans ligne est estimée au loyer mensuel de base (onglet Hypothèses) ; le bouton ci-dessous crée les lignes manquantes pour que tu les ajustes.</p>
       <div class="tablewrap" id="t-loyers"></div></section>
@@ -357,10 +366,12 @@
     loyer_mensuel: 0, indexation_loyer_pct: 0, date_vente_ref: today0(), prix_vente_vise: 0, revalo_annuelle_pct: 1, frais_diagnostics: 0,
     part_terrain_pct: 15, amort_taux_pct: 4, is_taux_reduit_pct: 15, is_plafond_reduit: 42500, is_taux_normal_pct: 25, crl_pct: 2.5, pfu_pct: 30, rendement_alternatif_pct: 3, tresorerie_depart: 0, tresorerie_min: 0, solde_banque: 0, date_solde: '',
   };
+  Object.assign(DEFAULT_HYP, { bail_date: '', loyer_initial: 0, ilc_base: 137.71, ilc_base_annee: 2024 });
   const HYP_GROUPS = [
     ['Achat', [['date_achat', 'Date d’achat', 'date'], ['prix_achat', 'Prix d’achat (net vendeur)', '€'], ['frais_notaire', 'Frais d’acte d’achat et de prêt', '€'], ['frais_agence_achat', 'Frais d’agence à l’achat', '€']]],
     ['Prêt', [['emprunt', 'Capital emprunté', '€'], ['taux_pret_pct', 'Taux d’intérêt en cours', '%'], ['assurance_mensuelle', 'Assurance emprunteur par mois', '€'], ['pret_premiere_echeance', 'Première échéance du prêt', 'date'], ['pret_differe_debut', 'Début du différé (intérêts seuls)', 'date'], ['pret_differe_mois', 'Durée du différé', 'mois'], ['pret_differe_mensualite', 'Mensualité pendant le différé (0 : estimée)', '€'], ['mensualite_reelle', 'Mensualité réellement prélevée, assurance comprise (0 : celle du tableau d’amortissement)', '€'], ['ira_pct', 'Indemnité de remboursement anticipé (% du capital remboursé, contrat)', '%']]],
     ['Exploitation', [['loyer_mensuel', 'Loyer mensuel de base, sans TVA (années non saisies, futur sans année prévue)', '€'], ['indexation_loyer_pct', 'Indexation annuelle du loyer prévu', '%']]],
+    ['Bail et indexation (ILC)', [['bail_date', 'Date d’effet du bail, révisé à chaque anniversaire', 'date'], ['loyer_initial', 'Loyer mensuel initial du bail, sans TVA', '€'], ['ilc_base', 'ILC de référence du bail, 3e trimestre', 'indice'], ['ilc_base_annee', 'Année de l’ILC de référence', '']]],
     ['Vente', [['date_vente_ref', 'Date de vente de référence', 'date'], ['prix_vente_vise', 'Prix de vente visé, net vendeur', '€'], ['revalo_annuelle_pct', 'Valorisation annuelle supposée', '%'], ['frais_diagnostics', 'Frais à la charge du vendeur (diagnostics, mainlevée, divers ; l’agence est payée par l’acheteur)', '€']]],
     ['Trésorerie', [['tresorerie_depart', 'Trésorerie de départ à l’achat (apport en plus du prix et des frais)', '€'], ['tresorerie_min', 'Seuil de trésorerie à maintenir', '€'], ['solde_banque', 'Solde bancaire constaté', '€'], ['date_solde', 'Date du solde constaté (vide : estimation seule)', 'date']]],
     ['Fiscalité et alternative', [['part_terrain_pct', 'Part du terrain, non amortissable (sans composants saisis)', '%'], ['amort_taux_pct', 'Taux d’amortissement annuel (travaux immobilisés, ou sans composants)', '%'], ['is_taux_reduit_pct', 'IS : taux réduit', '%'], ['is_plafond_reduit', 'IS : plafond du taux réduit', '€'], ['is_taux_normal_pct', 'IS : taux normal', '%'], ['crl_pct', 'CRL : contribution sur les revenus locatifs (% des loyers perçus, payée avec l’IS)', '%'], ['pfu_pct', 'Taxe forfaitaire sur la distribution', '%'], ['rendement_alternatif_pct', 'Rendement du placement alternatif', '%']]],
@@ -421,7 +432,7 @@
     },
   };
 
-  const S = { hyp: { ...DEFAULT_HYP }, travaux: [], charges: [], loyers: [], projection: [], depots: [], composants: [], impots: [], versements: [], echeancier: [], canWrite: true, db: null };
+  const S = { hyp: { ...DEFAULT_HYP }, travaux: [], charges: [], loyers: [], projection: [], depots: [], composants: [], impots: [], versements: [], echeancier: [], ilc: [], ilcErreur: '', canWrite: true, db: null };
   const sel = { h: 0, pas: 0, prix: null };
   let R = [];
   let RENT = null;
@@ -988,8 +999,63 @@
       hit.addEventListener('pointerleave', tip.hide);
     });
   }
+  /* Indices ILC : ceux du 3e trimestre sont gardés en base (table ilc), un par année. */
+  const ilcDe = (y) => Number(S.ilc.find((r) => Number(r.annee) === y)?.indice) || 0;
+  let ilcEnCours = false;
+  function renderIlc() {
+    const h = S.hyp, base = Number(h.ilc_base) || 0, an = Number(h.ilc_base_annee) || 0, loyer = Number(h.loyer_initial) || 0, bail = h.bail_date || '';
+    const pct = nf({ style: 'percent', signDisplay: 'exceptZero', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const euro = (v) => (loyer ? `${NUM.format(v)} €` : '—');
+    const quand = (k) => (bail ? fmt('date', `${Number(bail.slice(0, 4)) + k}${bail.slice(4)}`) : `Année ${k + 1} du bail`);
+    const rows = [[[bail ? `${quand(0)} (bail)` : 'Bail initial'], [base ? `${NUM.format(base)} (T3 ${an})` : '—'], ['—'], ['—'], [euro(loyer)], ['—']]];
+    const nowY = new Date().getFullYear(), fin = Math.max(nowY + 1, ...S.ilc.map((r) => Number(r.annee) || 0));
+    for (let y = an + 1; base > 0 && an > 2000 && y <= fin; y++) {
+      const ind = ilcDe(y), date = quand(y - an);
+      if (!ind) { rows.push([[date], [`T3 ${y} non enregistré`], ['—'], ['—'], ['—'], ['—']]); if (y >= nowY) break; continue; }
+      const prec = y === an + 1 ? base : ilcDe(y - 1);
+      const nouveau = Math.round(loyer * ind / base * 100) / 100, unAn = prec ? ind / prec - 1 : 0, depuis = ind / base - 1, ecart = nouveau - loyer;
+      rows.push([[date], [`${NUM.format(ind)} (T3 ${y})`], [prec ? pct.format(unAn) : '—', unAn < 0], [pct.format(depuis), depuis < 0], [euro(nouveau)], [loyer && ecart > 0 ? '+' + euro(ecart) : euro(ecart), loyer && ecart < 0]]);
+    }
+    const manque = [!loyer && 'le loyer mensuel initial', !bail && 'la date d’effet du bail'].filter(Boolean);
+    $('#ilc-manque').textContent = [S.ilcErreur, manque.length ? `À saisir dans Hypothèses, bloc Bail : ${manque.join(' et ')}.` : ''].filter(Boolean).join(' ');
+    $('#t-ilc').replaceChildren(roTable(['Révision au', 'ILC', 'Sur un an', 'Depuis le bail', 'Loyer mensuel révisé', 'Écart par mois'], rows));
+    $('#ilc-maj').disabled = !S.canWrite || ilcEnCours;
+  }
+  /* Série ILC de l'INSEE (accès libre) : enregistre les indices du 3e trimestre publiés depuis celui de référence. */
+  const ILC_URL = 'https://bdm.insee.fr/series/sdmx/data/SERIES_BDM/001532540';
+  async function majIlc() {
+    const msg = $('#ilc-maj-msg'), ref = Number(S.hyp.ilc_base_annee) || 0;
+    if (!(ref > 2000)) { msg.textContent = 'Saisis d’abord l’année de l’ILC de référence dans Hypothèses.'; return; }
+    ilcEnCours = true; $('#ilc-maj').disabled = true; msg.textContent = 'Lecture des indices sur le site de l’INSEE…';
+    try {
+      let lus;
+      try {
+        const rep = await fetch(`${ILC_URL}?startPeriod=${ref}-Q1`, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(15000) });
+        if (!rep.ok) throw new Error(rep.status);
+        const doc = new DOMParser().parseFromString(await rep.text(), 'application/xml');
+        if (!doc.getElementsByTagName('Obs').length) throw new Error('réponse sans indice');
+        lus = [...doc.getElementsByTagName('Obs')]
+          .map((o) => ({ p: /^(\d{4})-Q3$/.exec(o.getAttribute('TIME_PERIOD')), v: Number(o.getAttribute('OBS_VALUE')) }))
+          .filter(({ p, v }) => p && v > 0 && Number(p[1]) > ref)
+          .map(({ p, v }) => ({ annee: Number(p[1]), indice: v })).sort((a, b) => a.annee - b.annee);
+      } catch {
+        msg.textContent = 'Impossible de lire les indices sur le site de l’INSEE. Réessaie plus tard.';
+        return;
+      }
+      if (!lus.length) { msg.textContent = `L’INSEE n’a pas encore publié d’indice après le 3e trimestre ${ref}.`; return; }
+      const neufs = lus.filter((r) => ilcDe(r.annee) !== r.indice);
+      if (neufs.length && S.db) await S.db.upsert('ilc', neufs);
+      else if (neufs.length) S.ilc = S.ilc.filter((r) => !neufs.some((n) => n.annee === Number(r.annee))).concat(neufs);
+      msg.textContent = neufs.length ? `Indices enregistrés d’après l’INSEE : ${neufs.map((r) => `3e trimestre ${r.annee} = ${NUM.format(r.indice)}`).join(', ')}.` : 'Indices déjà à jour avec l’INSEE.';
+    } catch (e) {
+      msg.textContent = e && e.code === '42501' ? 'Indices lus mais non enregistrés : droits insuffisants.' : 'Indices lus mais non enregistrés dans la base.';
+    } finally {
+      ilcEnCours = false; renderLoyers();
+    }
+  }
   function renderLoyers() {
     if (!RENT || $('#v-loyers').hidden) return;
+    renderIlc();
     if ($('#c-loyers').clientWidth) drawLoyers($('#c-loyers'));
     const table = document.createElement('table'); table.className = 'ro';
     const hr = table.createTHead().insertRow();
@@ -1143,6 +1209,11 @@
     const section = (t) => { const tr = tb.insertRow(); tr.className = 'sec'; const c = document.createElement('th'); c.colSpan = 15; c.textContent = t; tr.appendChild(c); };
     const charges = months.map((i) => at(M.C, i) + at(M.P, i) + at(M.W, i) + (ISMODEL.pay.get(i) || 0));
     const totalCharges = charges.reduce((a, b) => a + b, 0);
+    const loyers = months.reduce((t, i) => t + at(M.L, i), 0), marge = loyers - totalCharges;
+    $('#cg-marge-l').textContent = `Marge ${gridY}`;
+    $('#cg-marge-v').textContent = loyers ? nf({ style: 'percent', maximumFractionDigits: 1 }).format(marge / loyers) : '—';
+    $('#cg-marge-v').className = loyers && marge < -0.005 ? 'v neg' : 'v';
+    $('#cg-marge-s').textContent = loyers ? `Loyers ${NUM.format(loyers)} € − charges ${NUM.format(totalCharges)} € = ${NUM.format(marge)} €. Versements des associés non comptés.` : 'Aucun loyer sur cette année';
     const row = (cls, label, vals, part) => {
       const tr = tb.insertRow(); tr.className = cls; tr.insertCell().textContent = label;
       for (const v of vals) tr.insertCell().textContent = num(v);
@@ -1468,7 +1539,7 @@
       const h3 = document.createElement('h3'); h3.textContent = title; g.appendChild(h3);
       for (const [k, label, unit] of fields) {
         const f = document.createElement('div'); f.className = 'field';
-        const l = document.createElement('label'); l.htmlFor = 'h-' + k; l.textContent = label + (unit !== 'date' ? ` (${unit})` : '');
+        const l = document.createElement('label'); l.htmlFor = 'h-' + k; l.textContent = label + (unit && unit !== 'date' ? ` (${unit})` : '');
         const i = document.createElement('input'); i.id = 'h-' + k; i.dataset.k = k;
         i.type = unit === 'date' ? 'date' : 'number'; if (i.type === 'number') i.step = 'any';
         f.append(l, i); g.appendChild(f);
@@ -1524,7 +1595,8 @@
         if (name !== 'charges' || data.length < 1000) return all.map(fromDb);
       }
     };
-    const refresh = async (name) => { try { const rows = await load(name); (subs[name] || []).forEach((cb) => cb(rows)); } catch (e) { onErr(e); } };
+    const errs = {};
+    const refresh = async (name) => { try { const rows = await load(name); (subs[name] || []).forEach((cb) => cb(rows)); } catch (e) { (errs[name] || onErr)(e); } };
     const loadHyp = async () => { const { data, error } = await client.from('hypotheses').select('data').eq('id', 1).maybeSingle(); if (error) throw error; return data ? data.data : null; };
     const refreshHyp = async () => { try { const d = await loadHyp(); (subs.hypotheses || []).forEach((cb) => cb(d)); } catch (e) { onErr(e); } };
     let channel = null;
@@ -1538,8 +1610,9 @@
         for (let k = 0; k < ids.length; k += 100) touched(await client.from(col).delete().in('id', ids.slice(k, k + 100)).select('id'));
       },
       reload: refresh,
+      async upsert(col, rows) { ok(await client.from(col).upsert(rows)); await refresh(col); },
       async saveHyp(data) { ok(await client.from('hypotheses').upsert({ id: 1, data })); },
-      watch(name, cb) { (subs[name] = subs[name] || []).push(cb); refresh(name); },
+      watch(name, cb, onFail) { (subs[name] = subs[name] || []).push(cb); if (onFail) errs[name] = onFail; refresh(name); },
       watchHyp(cb) { (subs.hypotheses = subs.hypotheses || []).push(cb); refreshHyp(); },
       listen() {
         channel = client.channel('gestion-immo').on('postgres_changes', { event: '*', schema: 'public' }, (p) => { if (p.table === 'hypotheses') refreshHyp(); else if (subs[p.table]) refresh(p.table); }).subscribe();
@@ -1560,7 +1633,7 @@
   const resetApp = () => {
     if (S.db) S.db.close();
     S.db = null; started = null; S.canWrite = true;
-    S.hyp = { ...DEFAULT_HYP }; S.echeancier = [];
+    S.hyp = { ...DEFAULT_HYP }; S.echeancier = []; S.ilc = []; S.ilcErreur = ''; $('#ilc-maj-msg').textContent = '';
     for (const n of Object.keys(TABLES)) S[n] = [];
     fillHyp(); onChange('hyp');
   };
@@ -1583,6 +1656,11 @@
       fillHyp(); onChange('hyp');
     });
     for (const name of Object.keys(TABLES)) db.watch(name, (rows) => { if (gridBusy[name]) return; S[name] = rows; onChange(name); });
+    /* Table ajoutée après coup : son absence ne doit pas faire croire que tout le stockage est coupé. */
+    db.watch('ilc', (rows) => { S.ilc = rows; S.ilcErreur = ''; renderLoyers(); }, (e) => {
+      S.ilcErreur = e && ['PGRST205', '42P01'].includes(e.code) ? 'La table des indices n’existe pas encore : exécute supabase/migrations/20261101000700_ilc.sql dans le SQL Editor de Supabase.' : 'Lecture des indices enregistrés impossible.';
+      renderLoyers();
+    });
     db.listen();
   }
   function connect() {
@@ -1606,6 +1684,7 @@
   buildDl('#dl-fiscal', FISCAL); buildDl('#dl-bilan', BILAN); buildHyp();
   for (const n in TABLES) wireTable(n);
   wireGrid();
+  $('#ilc-maj').addEventListener('click', majIlc);
   $$('.tab').forEach((t) => t.addEventListener('click', () => { showView(t.dataset.view); try { history.replaceState(null, '', '#' + t.dataset.view); } catch (e) { /* ignoré */ } }));
   $('#r-pas').addEventListener('input', (e) => { sel.pas = Number(e.target.value); sel.prix = null; renderAnalyse(); });
   $('#r-prix').addEventListener('input', (e) => { const v = Number(e.target.value); if (e.target.value !== '' && v > 0) { sel.prix = v; renderAnalyse(); } });
