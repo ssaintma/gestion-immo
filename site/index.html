@@ -137,6 +137,34 @@
   .ctl select { font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
   table.ro td.neg { color: var(--bad); }
   .tablewrap table.ro { min-width: 640px; }
+  .wrap.wide { max-width: 1400px; }
+  .years { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
+  .years .btn { padding: 4px 12px; }
+  .years .btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--bg); font-weight: 600; }
+  table.cg { width: 100%; min-width: 1120px; border-collapse: collapse; table-layout: fixed; font-size: 12px; }
+  table.cg th, table.cg td { border: 1px solid var(--line); padding: 0 6px; height: 28px; text-align: right; white-space: nowrap; overflow: hidden; }
+  table.cg col.lab { width: 200px; } table.cg col.tot { width: 86px; } table.cg col.part { width: 46px; }
+  table.cg thead th { font-weight: 600; background: var(--soft); }
+  table.cg thead th.now { background: var(--accent); color: var(--bg); }
+  table.cg tr > :first-child { position: sticky; left: 0; z-index: 1; text-align: left; background: var(--panel); }
+  table.cg tr.sec th { text-align: center; position: static; background: var(--grid); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+  table.cg tr.in td { background: color-mix(in srgb, var(--s1) 9%, var(--panel)); }
+  table.cg tr.ex td { background: color-mix(in srgb, var(--ok) 11%, var(--panel)); }
+  table.cg tr.tax td { background: color-mix(in srgb, var(--bad) 11%, var(--panel)); }
+  table.cg tr.sum td { background: color-mix(in srgb, var(--s2) 16%, var(--panel)); font-weight: 600; }
+  table.cg tr.bal td.pos { color: var(--ok); font-weight: 600; }
+  table.cg tr.bal td.neg { color: var(--bad); font-weight: 600; background: color-mix(in srgb, var(--bad) 11%, var(--panel)); }
+  table.cg td.ed { padding: 0; }
+  table.cg input { font: inherit; color: var(--fg); background: transparent; border: 0; width: 100%; height: 28px; padding: 0 6px; text-align: right; min-width: 0; }
+  table.cg input:focus { background: var(--panel); outline: 2px solid var(--accent); outline-offset: -2px; }
+  table.cg input.est { color: var(--muted); font-style: italic; }
+  table.cg .name { display: flex; align-items: center; gap: 2px; }
+  table.cg .name span { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+  table.cg .name button { font: inherit; background: none; border: 0; color: var(--muted); cursor: pointer; padding: 2px 4px; }
+  table.cg .name button:hover { color: var(--bad); }
+  .addline { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .addline input, .addline select { font: inherit; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+  details.card summary { cursor: pointer; font-weight: 600; }
   .todo { margin: 0; padding-left: 1.2em; line-height: 1.7; }
   @media (prefers-reduced-motion: no-preference) { .cmp-b { transition: width .3s ease; } }
 </style>
@@ -228,12 +256,19 @@
   </section>
 
   <section class="view" id="v-charges" data-view="charges" hidden>
-    <section class="card"><h2>Charges</h2>
-      <p class="note">Charges annuelles TTC (copropriété, comptable, taxe foncière…). Chaque ligne court de sa date de début à sa date de fin ; sans date de fin, elle continue. Un paiement « ponctuel » est une dépense unique : le montant est le total payé le mois de la date de début. Un changement de montant s’écrit en deux lignes.</p>
-      <div class="tablewrap" id="t-charges"></div></section>
-    <section class="card"><h2>Charges retenues, année par année</h2>
-      <p class="note">Chaque ligne est répartie sur les mois où elle est active, du mois de début au mois de fin inclus : par douzièmes si le paiement est mensuel, par quarts tous les trois mois s’il est trimestriel (à partir du mois indiqué), en une fois dans l’année s’il est annuel, en une seule fois le mois de début s’il est ponctuel. C’est ce détail qui alimente la trésorerie et le résultat. Une année affiche l’année civile entière, même si elle n’est pas terminée. Une dépense unique (frais de mise en place du comptable, régularisation de charges) se saisit avec le paiement « Ponctuel ».</p>
-      <div class="tablewrap" id="t-charges-an"></div></section>
+    <section class="card"><h2 id="cg-title">Charges</h2>
+      <p class="note">Une année par onglet, comme un tableur. Tape un montant en euros puis Entrée ; les flèches haut et bas changent de ligne, et tu peux coller un bloc copié depuis Excel. Tous les montants sont modifiables, sauf les totaux, la balance et la trésorerie qui se calculent. En <i>italique gris</i> : valeur calculée ou estimée. Une cellule saisie la remplace et ↺ permet d’y revenir pour l’année affichée. Versements, dépôts et travaux sont les mêmes données que dans leurs onglets. La mensualité du prêt se corrige pour tous les mois dans Hypothèses, bloc Prêt.</p>
+      <div class="years" id="cg-years"></div>
+      <p class="note" id="cg-start"></p>
+      <div class="tablewrap" id="cg-grid"></div>
+      <form class="addline" id="cg-add">
+        <select id="cg-cat" aria-label="Catégorie"><option value="copro">Copropriété</option><option value="comptable">Comptable</option><option value="taxe_fonciere">Taxe foncière</option><option value="autre">Autre (non reconduite)</option></select>
+        <input id="cg-lib" type="text" placeholder="Nom de la ligne" aria-label="Nom de la ligne">
+        <button class="btn primary" type="submit">+ Ajouter la ligne</button>
+      </form></section>
+    <details class="card"><summary>Calendriers de paiement (ils servent d’estimation)</summary>
+      <p class="note">Montant annuel réparti selon le paiement choisi, du mois de début au mois de fin ; sans date de fin, le calendrier continue. Il ne compte pas pour une année déjà saisie dans le tableau (même catégorie et même nom). Un calendrier terminé ne sert plus qu’à calculer le passé non saisi.</p>
+      <div class="tablewrap" id="t-charges"></div></details>
   </section>
 
   <section class="view" id="v-loyers" data-view="loyers" hidden>
@@ -318,13 +353,13 @@
   const today0 = () => new Date().toISOString().slice(0, 10);
   const DEFAULT_HYP = {
     date_achat: '2020-01-01', prix_achat: 0, frais_notaire: 0, frais_agence_achat: 0,
-    emprunt: 0, taux_pret_pct: 0, assurance_mensuelle: 0, pret_premiere_echeance: '', pret_differe_debut: '', pret_differe_mois: 0, pret_differe_mensualite: 0, ira_pct: 8,
+    emprunt: 0, taux_pret_pct: 0, assurance_mensuelle: 0, pret_premiere_echeance: '', pret_differe_debut: '', pret_differe_mois: 0, pret_differe_mensualite: 0, mensualite_reelle: 0, ira_pct: 8,
     loyer_mensuel: 0, indexation_loyer_pct: 0, date_vente_ref: today0(), prix_vente_vise: 0, revalo_annuelle_pct: 1, frais_diagnostics: 0,
     part_terrain_pct: 15, amort_taux_pct: 4, is_taux_reduit_pct: 15, is_plafond_reduit: 42500, is_taux_normal_pct: 25, crl_pct: 2.5, pfu_pct: 30, rendement_alternatif_pct: 3, tresorerie_depart: 0, tresorerie_min: 0, solde_banque: 0, date_solde: '',
   };
   const HYP_GROUPS = [
     ['Achat', [['date_achat', 'Date d’achat', 'date'], ['prix_achat', 'Prix d’achat (net vendeur)', '€'], ['frais_notaire', 'Frais d’acte d’achat et de prêt', '€'], ['frais_agence_achat', 'Frais d’agence à l’achat', '€']]],
-    ['Prêt', [['emprunt', 'Capital emprunté', '€'], ['taux_pret_pct', 'Taux d’intérêt en cours', '%'], ['assurance_mensuelle', 'Assurance emprunteur par mois', '€'], ['pret_premiere_echeance', 'Première échéance du prêt', 'date'], ['pret_differe_debut', 'Début du différé (intérêts seuls)', 'date'], ['pret_differe_mois', 'Durée du différé', 'mois'], ['pret_differe_mensualite', 'Mensualité pendant le différé (0 : estimée)', '€'], ['ira_pct', 'Indemnité de remboursement anticipé (% du capital remboursé, contrat)', '%']]],
+    ['Prêt', [['emprunt', 'Capital emprunté', '€'], ['taux_pret_pct', 'Taux d’intérêt en cours', '%'], ['assurance_mensuelle', 'Assurance emprunteur par mois', '€'], ['pret_premiere_echeance', 'Première échéance du prêt', 'date'], ['pret_differe_debut', 'Début du différé (intérêts seuls)', 'date'], ['pret_differe_mois', 'Durée du différé', 'mois'], ['pret_differe_mensualite', 'Mensualité pendant le différé (0 : estimée)', '€'], ['mensualite_reelle', 'Mensualité réellement prélevée, assurance comprise (0 : celle du tableau d’amortissement)', '€'], ['ira_pct', 'Indemnité de remboursement anticipé (% du capital remboursé, contrat)', '%']]],
     ['Exploitation', [['loyer_mensuel', 'Loyer mensuel de base, sans TVA (années non saisies, futur sans année prévue)', '€'], ['indexation_loyer_pct', 'Indexation annuelle du loyer prévu', '%']]],
     ['Vente', [['date_vente_ref', 'Date de vente de référence', 'date'], ['prix_vente_vise', 'Prix de vente visé, net vendeur', '€'], ['revalo_annuelle_pct', 'Valorisation annuelle supposée', '%'], ['frais_diagnostics', 'Frais à la charge du vendeur (diagnostics, mainlevée, divers ; l’agence est payée par l’acheteur)', '€']]],
     ['Trésorerie', [['tresorerie_depart', 'Trésorerie de départ à l’achat (apport en plus du prix et des frais)', '€'], ['tresorerie_min', 'Seuil de trésorerie à maintenir', '€'], ['solde_banque', 'Solde bancaire constaté', '€'], ['date_solde', 'Date du solde constaté (vide : estimation seule)', 'date']]],
@@ -342,6 +377,7 @@
     charges: {
       cols: [['debut', 'Début', 'date'], ['fin', 'Fin', 'date'], ['libelle', 'Charge', 'text'], ['categorie', 'Catégorie', 'select', [['copro', 'Copropriété'], ['comptable', 'Comptable'], ['taxe_fonciere', 'Taxe foncière'], ['autre', 'Autre']]], ['periodicite', 'Paiement', 'select', [['mensuel', 'Mensuel'], ['trimestriel', 'Trimestriel'], ['annuel', 'Annuel'], ['ponctuel', 'Ponctuel']]], ['mois', 'Mois du paiement', 'select', MOIS_OPTS, true], ['montant', 'Montant (€)', 'number']],
       off: (r, k) => (k === 'mois' && ['mensuel', 'ponctuel'].includes(r.periodicite || 'mensuel')) || (k === 'fin' && r.periodicite === 'ponctuel'),
+      sansObjet: (r, k) => k === 'fin' && r.periodicite === 'ponctuel',
       blank: () => ({ debut: S.hyp.date_achat, fin: '', libelle: '', categorie: 'copro', periodicite: 'mensuel', mois: 1, montant: 0 }), sort: 'debut', add: 'Ajouter une charge', dup: true,
       empty: 'Aucune charge saisie. Ajoute la copropriété, le comptable et la taxe foncière.',
       stat: (r) => (r.periodicite === 'ponctuel' ? (r.debut && r.debut < S.hyp.date_vente_ref ? 'Payée' : 'À venir') : r.fin && r.fin < S.hyp.date_vente_ref ? 'Terminée' : 'En cours'),
@@ -415,7 +451,6 @@
     const annualAt = (Y) => { let base = h.loyer_mensuel * 12, from = vy; for (const p of proj) if (p.y <= Y) { base = p.a; from = p.y; } return base * Math.pow(idx, Math.max(0, Y - from)); };
     const yearOf = (k) => vy + Math.floor((vm - 1 + k) / 12);
     const rate = Array.from({ length: NMOIS }, (_, k) => annualAt(yearOf(k)) / 12);
-    const cum = [0]; for (let k = 0; k < NMOIS; k++) cum.push(cum[k] + rate[k]);
     const sums = new Map();
     for (const l of S.loyers) { const a = Number(l.annee); if (a) sums.set(a, (sums.get(a) || 0) + (Number(l.montant) || 0)); }
     /* Loyers saisis ou estimés : mois précédant aujourd'hui (ou la date de référence si elle est antérieure). Ensuite : loyers prévus. */
@@ -440,12 +475,30 @@
       years.push({ annee: Y, exists, saisi, estime, projete, total: saisi + estime + projete });
     }
     for (let i = cutI; i < refI; i++) past += annualAt(Math.floor(i / 12)) / 12;
-    return { vy, cy, cutI, rate, annualAt, past, years, cum, fwd: (hz) => cum[12 * hz + 12] - cum[12 * hz] };
+    const first = mIdx(h.date_achat);
+    const auto = (i) => {
+      const Y = Math.floor(i / 12);
+      if (i >= cutI) return annualAt(Y) / 12;
+      const r = years[Y - ay], n = Math.min(cutI - 1, Y * 12 + 11) - Math.max(first, Y * 12) + 1;
+      return r && n > 0 ? (r.saisi + r.estime) / n : 0;
+    };
+    /* Loyers saisis mois par mois dans la grille annuelle. */
+    const forces = new Map();
+    for (const [k, v] of Object.entries(grille().loyers || {})) {
+      const i = mIdx(k + '-01'), r = years[Math.floor(i / 12) - ay];
+      if (!r || i < first) continue;
+      const d = v - auto(i);
+      forces.set(i, v); r.total += d;
+      if (i < refI) past += d; else rate[i - refI] += d;
+    }
+    const mois = (i) => (forces.has(i) ? forces.get(i) : auto(i));
+    const cum = [0]; for (let k = 0; k < NMOIS; k++) cum.push(cum[k] + rate[k]);
+    return { vy, cy, cutI, rate, mois, annualAt, past, years, cum, fwd: (hz) => cum[12 * hz + 12] - cum[12 * hz] };
   }
   /* ---------- trésorerie ---------- */
   const selT = { years: 3 };
   let TRESO = null, SCEN = null, PRIX_BASE = null;
-  let ISMODEL = null;
+  let ISMODEL = null, MONTHS = null;
   const mIdx = (s) => { const [y, m] = ymd(s); return y * 12 + (m - 1); };
   const nowIdx = () => { const d = new Date(); return d.getFullYear() * 12 + d.getMonth(); };
   const mKey = (i) => `${Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, '0')}`;
@@ -469,6 +522,17 @@
     }
     return { map, int, ins, total };
   }
+  /* La mensualité courante du tableau d'amortissement (la plus fréquente) est remplacée par celle réellement prélevée, si elle est saisie. */
+  function echeanceReelle(h) {
+    const n = new Map();
+    let courante = 0, max = 0;
+    for (const e of S.echeancier) {
+      const v = Number(e.echeance) || 0, k = (n.get(v) || 0) + 1;
+      n.set(v, k);
+      if (k > max) { courante = v; max = k; }
+    }
+    return (v) => (h.mensualite_reelle > 0 && Math.abs(v - courante) < 0.005 ? h.mensualite_reelle : v);
+  }
   const isTax = (h, b) => (b <= 0 ? 0 : (h.is_taux_reduit_pct * Math.min(b, h.is_plafond_reduit) + h.is_taux_normal_pct * Math.max(0, b - h.is_plafond_reduit)) / 100);
   /* Flux mensuels depuis l'achat jusqu'à décembre de l'année de référence + 15 ans, local conservé. */
   /* Montant payé au mois i pour une ligne de charges : par douzièmes (mensuel), par quarts tous les 3 mois, ou en une fois dans l'année. */
@@ -480,6 +544,33 @@
     if (per === 'mensuel') return a / 12;
     const m = (((Number(c.mois) || 1) - 1) % 12 + 12) % 12, k = i % 12;
     return per === 'annuel' ? (k === m ? a : 0) : (k % 3 === m % 3 ? a / 4 : 0);
+  }
+  /* Grille des charges : une cellule saisie est une dépense ponctuelle dont la date de fin égale la date de début.
+     Une ligne = catégorie + nom. Pour une année saisie, ses cellules remplacent les lignes récurrentes. Sinon : lignes récurrentes,
+     ou, pour une année à venir, reprise de la dernière année saisie (sauf catégorie « autre »). */
+  const isCell = (c) => c.periodicite === 'ponctuel' && !!c.fin && c.fin === c.debut;
+  const somme = (rows) => (rows || []).reduce((t, c) => t + (Number(c.montant) || 0), 0);
+  function chargeLines() {
+    const lines = new Map();
+    const push = (map, i, c) => (map.get(i) || map.set(i, []).get(i)).push(c);
+    for (const c of S.charges) {
+      if (!c.debut) continue;
+      const cat = c.categorie || 'autre', lib = c.libelle || '', key = cat + '|' + lib;
+      const l = lines.get(key) || lines.set(key, { key, cat, lib, rules: [], cells: new Map(), ones: new Map(), years: new Set() }).get(key);
+      if (isCell(c)) { push(l.cells, mIdx(c.debut), c); l.years.add(ymd(c.debut)[0]); }
+      else if ((c.periodicite || 'mensuel') === 'ponctuel') push(l.ones, mIdx(c.debut), c);
+      else l.rules.push(c);
+    }
+    return [...lines.values()].sort((a, b) => a.cat.localeCompare(b.cat) || a.lib.localeCompare(b.lib));
+  }
+  function lineMonth(l, i) {
+    const y = Math.floor(i / 12), one = somme(l.ones.get(i));
+    if (l.years.has(y)) return { v: somme(l.cells.get(i)) + one, est: false };
+    const rules = l.rules.filter((c) => ymd(c.debut)[0] <= y && (!c.fin || ymd(c.fin)[0] >= y));
+    if (rules.length) return { v: rules.reduce((t, c) => t + chargePay(c, i), one), est: true };
+    const nowY = Math.floor(nowIdx() / 12), base = l.years.has(nowY) ? nowY : l.years.has(nowY - 1) ? nowY - 1 : null;
+    if (y >= nowY && base !== null && l.cat !== 'autre') return { v: somme(l.cells.get(i - 12 * (y - base))) + one, est: true };
+    return { v: one, est: false };
   }
   /* Amortissement linéaire d'un composant, au prorata des jours de chaque année civile (comme le tableau des immobilisations).
      Cumul du jour de mise en service jusqu'à `fin` inclus (AAAA-MM-JJ) ; durée 0 : terrain, non amortissable. */
@@ -504,21 +595,11 @@
     const col = () => new Array(n).fill(0);
     const M = { first, refI, last, n, L: col(), C: col(), P: col(), W: col(), Wc: col(), V: col(), D: col(), INT: col(), INS: col(), A: col() };
     const at = (a, i, v) => { if (i >= first && i <= last) a[i - first] += v; };
-    /* Loyers : saisis ou estimés avant aujourd'hui (et avant la date de référence), prévus ensuite. */
-    const cut = RENT.cutI;
-    for (const y of RENT.years) {
-      if (y.annee > RENT.cy) continue;
-      const idx = [];
-      for (let i = Math.max(first, y.annee * 12); i <= Math.min(cut - 1, y.annee * 12 + 11); i++) idx.push(i);
-      for (const i of idx) at(M.L, i, (y.saisi + y.estime) / idx.length);
-    }
-    for (let i = Math.max(cut, first); i <= last; i++) at(M.L, i, RENT.annualAt(Math.floor(i / 12)) / 12);
-    for (const c of S.charges) {
-      if (!c.debut) continue;
-      const ei = c.fin ? mIdx(c.fin) : last;
-      for (let i = Math.max(mIdx(c.debut), first); i <= Math.min(ei, last); i++) at(M.C, i, chargePay(c, i));
-    }
-    const ech = S.echeancier.filter((e) => e.date).map((e) => ({ i: mIdx(e.date), v: Number(e.echeance) || 0, int: Number(e.interets) || 0, ins: Number(e.assurance) || 0 }));
+    /* Loyers : saisis ou estimés avant aujourd'hui (et avant la date de référence), prévus ensuite ; un mois saisi dans la grille l'emporte. */
+    for (let i = first; i <= last; i++) at(M.L, i, RENT.mois(i));
+    for (const l of chargeLines()) for (let i = first; i <= last; i++) at(M.C, i, lineMonth(l, i).v);
+    const reelle = echeanceReelle(h);
+    const ech = S.echeancier.filter((e) => e.date).map((e) => ({ i: mIdx(e.date), v: reelle(Number(e.echeance) || 0), int: Number(e.interets) || 0, ins: Number(e.assurance) || 0 }));
     const past = loanPast(h, ech);
     for (const [i, v] of past.map) at(M.P, i, v);
     for (const [i, v] of past.int) at(M.INT, i, v);
@@ -539,6 +620,15 @@
   /* IS estimé par exercice (année civile) : résultat = loyers - charges - intérêts - assurance - amortissements - travaux en charge - CRL, déficits reportés.
      La CRL (% des loyers perçus) est déductible et payée avec l'IS ; un montant saisi couvre IS + CRL.
      Décaissement : solde en mai de l'année suivante ; acomptes trimestriels (IS seul) l'année suivante si l'IS précédent dépasse 3 000 €. */
+  /* Montants saisis dans la grille annuelle pour des lignes calculées : { loyers | pret | is : { 'AAAA-MM': montant } }. */
+  const grille = () => S.hyp.grille || {};
+  /* Remplace le montant calculé des mois saisis et renvoie l'écart, mois par mois. */
+  function forcer(cle, lire, ecrire) {
+    const ecarts = new Map();
+    for (const [k, v] of Object.entries(grille()[cle] || {})) { const i = mIdx(k + '-01'); ecarts.set(i, v - lire(i)); ecrire(i, v); }
+    return ecarts;
+  }
+  const avant = (ecarts, fin) => [...ecarts].reduce((t, [i, d]) => (i < fin ? t + d : t), 0);
   function isModel(h, M) {
     const years = [], pay = new Map(), cum = {};
     const add = (i, v) => pay.set(i, (pay.get(i) || 0) + v);
@@ -586,11 +676,11 @@
     const h = {};
     for (const k in DEFAULT_HYP) h[k] = typeof DEFAULT_HYP[k] === 'number' ? Number(S.hyp[k]) || 0 : (S.hyp[k] || DEFAULT_HYP[k]);
     const trav = S.travaux.filter((t) => t.date).map((t) => ({ ...t, montant: Number(t.montant) || 0 }));
-    const chg = S.charges.filter((c) => c.debut).map((c) => ({ ...c, montant: Number(c.montant) || 0 }));
     const ver = S.versements.filter((v) => v.date).map((v) => ({ ...v, montant: Number(v.montant) || 0 }));
     const [ay, am, ad] = ymd(h.date_achat);
     const [vy, vm, vd] = ymd(h.date_vente_ref);
-    const ECH = S.echeancier.map((e) => ({ date: e.date, echeance: Number(e.echeance) || 0, crd: Number(e.crd) || 0, amort: Number(e.amortissement) || 0 })).sort((a, b) => (a.date < b.date ? -1 : 1));
+    const reelle = echeanceReelle(h);
+    const ECH = S.echeancier.map((e) => ({ date: e.date, echeance: reelle(Number(e.echeance) || 0), crd: Number(e.crd) || 0, amort: Number(e.amortissement) || 0 })).sort((a, b) => (a.date < b.date ? -1 : 1));
     const crd0 = ECH.length ? ECH[0].crd + ECH[0].amort : h.emprunt;
     const baseCout = h.prix_achat + h.frais_notaire + h.frais_agence_achat;
     const apport0 = baseCout - h.emprunt;
@@ -605,9 +695,13 @@
     };
     const L = rentModel(h);
     RENT = L;
-    const M = buildMonthly(h), ISM = isModel(h, M);
+    const M = buildMonthly(h);
+    const dPret = forcer('pret', (i) => M.P[i - M.first] || 0, (i, v) => { if (i >= M.first && i <= M.last) M.P[i - M.first] = v; });
+    const ISM = isModel(h, M);
+    const dIs = forcer('is', (i) => ISM.pay.get(i) || 0, (i, v) => ISM.pay.set(i, v));
     TRESO = computeTreso(h, M, ISM);
     ISMODEL = ISM;
+    MONTHS = M;
     const cumC = [0];
     for (let k = 0; k < M.n; k++) cumC.push(cumC[k] + M.C[k]);
     const scen = (hz, pas) => {
@@ -632,12 +726,8 @@
             }
           } else if (t.date > h.date_vente_ref && ymd(t.date)[0] === annee) chargeVente += t.montant;
         }
-        let chargesAn = 0;
-        const chargesCum = cumC[Math.max(0, Math.min(M.n, mIdx(dv) - M.first))];
-        for (const c of chg) {
-          const fin = c.fin || '9999-12-31';
-          if (c.periodicite === 'ponctuel') { if (ymd(c.debut)[0] === annee) chargesAn += c.montant; } else if (c.debut <= dv && fin >= dv) chargesAn += c.montant;
-        }
+        const jusqua = (i) => cumC[Math.max(0, Math.min(M.n, i - M.first))];
+        const chargesAn = jusqua(annee * 12 + 12) - jusqua(annee * 12), chargesCum = jusqua(mIdx(dv));
         const versCum = ver.filter((v) => v.date <= dv).reduce((t, v) => t + v.montant, 0);
         const apport = apport0 + h.tresorerie_depart + versCum;
         const capitalise = capBase + capW;
@@ -653,8 +743,8 @@
         const impotIs = Math.max(0, IS(pvb + courant - ira) - IS(courant));
         const netSci = prix - fraisVente - crd - ira - impotIs;
         const loyers = L.past + L.cum[12 * hz];
-        const mensualites = loanPast(h, ECH.map((e) => ({ i: mIdx(e.date), v: e.echeance }))).total + payes.reduce((t, e) => t + e.echeance, 0);
-        const isCum = ISM.cum[annee] || 0;
+        const mensualites = loanPast(h, ECH.map((e) => ({ i: mIdx(e.date), v: e.echeance }))).total + payes.reduce((t, e) => t + e.echeance, 0) + avant(dPret, mIdx(dv));
+        const isCum = (ISM.cum[annee] || 0) + avant(dIs, mIdx(dv));
         const tres = h.tresorerie_depart + versCum + loyers - chargesCum - mensualites - cashW - isCum + TRESO.off;
         const impotDistrib = Math.max(0, netSci + tres - apport) * h.pfu_pct / 100;
         const net = netSci + tres - impotDistrib;
@@ -965,21 +1055,215 @@
     return table;
   }
   const CATS = { copro: 'Copropriété', comptable: 'Comptable', taxe_fonciere: 'Taxe foncière', autre: 'Autre' };
-  function renderChargesAn() {
-    if ($('#v-charges').hidden) return;
-    const first = mIdx(S.hyp.date_achat), ay = Math.floor(first / 12), vy = Number(S.hyp.date_vente_ref.slice(0, 4));
-    const ys = []; for (let y = ay; y <= vy + 2; y++) ys.push(y);
-    const lines = S.charges.filter((c) => c.debut).sort((a, b) => (a.debut < b.debut ? -1 : 1)).map((c) => {
-      const a = Number(c.montant) || 0, si = mIdx(c.debut), ei = c.fin ? mIdx(c.fin) : Infinity;
-      const per = { trimestriel: ', trimestriel', annuel: ', payé en ' + (MOIS_OPTS[(((Number(c.mois) || 1) - 1) % 12 + 12) % 12][1].toLowerCase()) }[c.periodicite] || '';
-      const when = c.periodicite === 'ponctuel' ? `${mLabel(si)}, ponctuel : ${EUR.format(a)}` : `${mLabel(si)} → ${c.fin ? mLabel(ei) : 'en cours'}, ${EUR.format(a)} par an${per}`;
-      return { lab: `${CATS[c.categorie] || 'Charge'} · ${c.libelle || 'sans libellé'} (${when})`, vals: ys.map((y) => { let t = 0; for (let i = Math.max(y * 12, si, first); i <= Math.min(y * 12 + 11, ei); i++) t += chargePay(c, i); return t; }) };
+  /* ---------- grille des charges ---------- */
+  let gridY = null;
+  const gridBusy = {};
+  const NUM = nf({ minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const num = (v) => (Math.abs(v) < 0.005 ? '' : NUM.format(v));
+  const parseNum = (t) => { const x = t.replace(/[\s€]/g, '').replace(',', '.'); return x === '' || x === '-' ? 0 : Number(x); };
+  const newCell = (l, i, v) => ({ id: crypto.randomUUID(), categorie: l.cat, libelle: l.lib, periodicite: 'ponctuel', mois: (i % 12) + 1, montant: Math.round(v * 100) / 100, debut: mKey(i) + '-01', fin: mKey(i) + '-01' });
+  function writeRows(name, dels, adds) {
+    if (!dels.length && !adds.length) return;
+    S[name] = S[name].filter((r) => !dels.includes(r.id)).concat(adds);
+    onChange(name, true);
+    if (!S.db) return;
+    gridBusy[name] = (gridBusy[name] || 0) + 1;
+    setSave('idle', 'Enregistrement…');
+    queue(name, () => S.db.replace(name, dels, adds)).finally(() => { if (!--gridBusy[name] && S.db) S.db.reload(name); });
+  }
+  /* Lignes reprises d'un autre onglet : la cellule modifie les données de cet onglet. */
+  const SOURCES = { versements: { nature: 'compte_courant' }, depots: {}, travaux: { traitement: 'immobilise' } };
+  function setSource(name, vals) {
+    const dels = [], adds = [];
+    for (const [i, v] of vals) {
+      const rows = S[name].filter((r) => r.date && mIdx(r.date) === i), total = somme(rows), neuf = { date: mKey(i) + '-01', libelle: 'Saisi dans la grille', ...SOURCES[name] };
+      if (!v) dels.push(...rows.map((r) => r.id));
+      else if (rows.length === 1) { dels.push(rows[0].id); adds.push({ ...rows[0], id: crypto.randomUUID(), montant: v }); }
+      else if (Math.abs(v - total) >= 0.005) adds.push({ ...neuf, id: crypto.randomUUID(), montant: Math.round((v - total) * 100) / 100 });
+    }
+    writeRows(name, dels, adds);
+  }
+  /* Lignes calculées : le montant saisi est mémorisé à part ; null revient au calcul. */
+  function setForces(cle, vals) {
+    const mois = { ...grille()[cle] };
+    for (const [i, v] of vals) { if (v === null) delete mois[mKey(i)]; else mois[mKey(i)] = Math.round(v * 100) / 100; }
+    S.hyp.grille = { ...grille(), [cle]: mois };
+    onChange('hyp');
+    saveHyp();
+  }
+  /* edits : [clé de ligne, mois, montant] */
+  function applyEdits(edits) {
+    const lines = chargeLines(), charges = [], autres = new Map();
+    for (const [key, i, v] of edits) {
+      const l = lines.find((x) => x.key === key);
+      if (l) charges.push([l, i, v]);
+      else (autres.get(key) || autres.set(key, new Map()).get(key)).set(i, v);
+    }
+    setCells(charges);
+    for (const [key, vals] of autres) { if (SOURCES[key]) setSource(key, vals); else setForces(key, vals); }
+  }
+  /* edits : [ligne, mois, montant]. La première saisie d'une année recopie l'estimation des autres mois avant de la remplacer. */
+  function setCells(edits) {
+    const dels = [], adds = [], byLine = new Map();
+    for (const [l, i, v] of edits) (byLine.get(l) || byLine.set(l, new Map()).get(l)).set(i, v);
+    for (const [l, vals] of byLine) {
+      for (const y of new Set([...vals.keys()].map((i) => Math.floor(i / 12)))) {
+        if (l.years.has(y)) continue;
+        for (let i = y * 12; i < y * 12 + 12; i++) { if (vals.has(i) || i < MONTHS.first) continue; const v = lineMonth(l, i).v - somme(l.ones.get(i)); if (v) adds.push(newCell(l, i, v)); }
+      }
+      for (const [i, v] of vals) { dels.push(...[...(l.cells.get(i) || []), ...(l.ones.get(i) || [])].map((c) => c.id)); adds.push(newCell(l, i, v)); }
+    }
+    writeRows('charges', dels, adds);
+  }
+  function renderGrid() {
+    if ($('#v-charges').hidden || !MONTHS) return;
+    const M = MONTHS, ay = Math.floor(M.first / 12), nowI = nowIdx(), nowY = Math.floor(nowI / 12);
+    const maxY = Math.max(nowY, Math.floor(M.refI / 12)) + 1;
+    gridY = Math.max(ay, Math.min(maxY, gridY === null ? nowY : gridY));
+    const months = Array.from({ length: 12 }, (_, m) => gridY * 12 + m);
+    const at = (a, i) => (i >= M.first && i <= M.last ? a[i - M.first] : 0);
+    const lines = chargeLines();
+    const tre = new Map(TRESO.months.map((m) => [m.i, m]));
+
+    const yb = $('#cg-years');
+    yb.replaceChildren(...Array.from({ length: maxY - ay + 1 }, (_, k) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.textContent = ay + k; b.dataset.year = ay + k; b.setAttribute('aria-pressed', String(ay + k === gridY)); return b; }));
+    $('#cg-title').textContent = 'Charges ' + gridY;
+    const m0 = months.map((i) => tre.get(i)).find(Boolean);
+    $('#cg-start').textContent = m0 ? `Trésorerie au début de ${gridY} : ${EUR.format(m0.bal - m0.net)}` : '';
+    $$('#cg-add button, #cg-add input, #cg-add select').forEach((e) => { e.disabled = !S.canWrite; });
+
+    const table = document.createElement('table'); table.className = 'cg';
+    const cols = document.createElement('colgroup');
+    for (const c of ['lab', ...months.map(() => ''), 'tot', 'part']) cols.appendChild(document.createElement('col')).className = c;
+    table.appendChild(cols);
+    const head = table.createTHead().insertRow();
+    const th = (t, cls) => { const e = document.createElement('th'); e.textContent = t; if (cls) e.className = cls; head.appendChild(e); };
+    th('Mois'); months.forEach((i) => th(MOIS[i % 12], i === nowI ? 'now' : '')); th(String(gridY)); th('Part');
+    const tb = table.createTBody();
+    const section = (t) => { const tr = tb.insertRow(); tr.className = 'sec'; const c = document.createElement('th'); c.colSpan = 15; c.textContent = t; tr.appendChild(c); };
+    const charges = months.map((i) => at(M.C, i) + at(M.P, i) + at(M.W, i) + (ISMODEL.pay.get(i) || 0));
+    const totalCharges = charges.reduce((a, b) => a + b, 0);
+    const row = (cls, label, vals, part) => {
+      const tr = tb.insertRow(); tr.className = cls; tr.insertCell().textContent = label;
+      for (const v of vals) tr.insertCell().textContent = num(v);
+      const t = vals.reduce((a, b) => a + b, 0);
+      tr.insertCell().textContent = num(t);
+      tr.insertCell().textContent = part && totalCharges ? Math.round((t / totalCharges) * 100) + ' %' : '';
+      return tr;
+    };
+    const lineRow = (cls, l) => {
+      const vals = months.map((i) => (i < M.first ? { v: 0, est: false } : lineMonth(l, i)));
+      const tr = row(cls, '', vals.map((x) => x.v), true);
+      const name = document.createElement('div'); name.className = 'name';
+      const label = l.lib || CATS[l.cat] || 'Charge';
+      const sp = document.createElement('span'); sp.textContent = label; sp.title = `${label} (${CATS[l.cat] || 'Autre'})`; name.appendChild(sp);
+      const btn = (txt, act, title) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = txt; b.dataset.act = act; b.dataset.line = l.key; b.title = title; b.setAttribute('aria-label', `${title} : ${label}`); name.appendChild(b); };
+      if (S.canWrite) { if (l.years.has(gridY) && l.rules.length) btn('↺', 'reset', 'Revenir à l’estimation pour cette année'); btn('×', 'drop', 'Supprimer la ligne'); }
+      tr.cells[0].replaceChildren(name);
+      vals.forEach((x, m) => putInput(tr, m, l.key, label, x.v, x.est));
+    };
+
+    const editRow = (cls, label, key, vals, part, calc) => {
+      const tr = row(cls, label, vals, part);
+      const force = calc ? grille()[key] || {} : {};
+      if (calc && S.canWrite && months.some((i) => force[mKey(i)] !== undefined)) {
+        const name = document.createElement('div'); name.className = 'name';
+        const sp = document.createElement('span'); sp.textContent = label;
+        const b = document.createElement('button'); b.type = 'button'; b.textContent = '↺'; b.dataset.act = 'auto'; b.dataset.line = key; b.title = 'Revenir au calcul pour cette année'; b.setAttribute('aria-label', `${b.title} : ${label}`);
+        name.append(sp, b); tr.cells[0].replaceChildren(name);
+      }
+      vals.forEach((v, m) => putInput(tr, m, key, label, v, calc && force[mKey(months[m])] === undefined));
+    };
+    const putInput = (tr, m, key, label, v, est) => {
+      const inp = document.createElement('input'); inp.type = 'text'; inp.inputMode = 'decimal';
+      inp.value = inp.defaultValue = num(v); inp.className = est ? 'est' : '';
+      inp.dataset.line = key; inp.dataset.i = months[m]; inp.disabled = !S.canWrite || months[m] < M.first;
+      inp.setAttribute('aria-label', `${label}, ${mLabel(months[m])}`);
+      const td = tr.cells[m + 1]; td.className = 'ed'; td.replaceChildren(inp);
+    };
+    section('Recettes');
+    editRow('in', 'Loyers', 'loyers', months.map((i) => at(M.L, i)), false, true);
+    editRow('in', 'Versements des associés', 'versements', months.map((i) => at(M.V, i)));
+    editRow('in', 'Dépôts de garantie', 'depots', months.map((i) => at(M.D, i)));
+    row('sum', 'Charges totales', charges);
+    section('Charges d’exploitation');
+    for (const l of lines) if (l.cat !== 'taxe_fonciere') lineRow('ex', l);
+    editRow('ex', 'Crédit immobilier', 'pret', months.map((i) => at(M.P, i)), true, true);
+    editRow('ex', 'Travaux', 'travaux', months.map((i) => at(M.W, i)), true);
+    section('Impôts, taxes et cotisations');
+    for (const l of lines) if (l.cat === 'taxe_fonciere') lineRow('tax', l);
+    editRow('tax', 'IS et CRL', 'is', months.map((i) => ISMODEL.pay.get(i) || 0), true, true);
+    section('Balances mensuelles');
+    const signe = (tr, vals) => vals.forEach((v, m) => { const td = tr.cells[m + 1]; td.textContent = v === null ? '' : NUM.format(v); td.className = v === null ? '' : v < -0.005 ? 'neg' : 'pos'; });
+    const bal = months.map((i, m) => (i < M.first ? null : at(M.L, i) + at(M.V, i) + at(M.D, i) - charges[m]));
+    const br = row('bal', 'Balance', bal.map((v) => v || 0)); signe(br, bal);
+    const tot = bal.reduce((a, v) => a + (v || 0), 0); br.cells[13].textContent = NUM.format(tot); br.cells[13].className = tot < 0 ? 'neg' : 'pos';
+    const tr = row('bal', 'Trésorerie', months.map(() => 0)); signe(tr, months.map((i) => (tre.has(i) ? tre.get(i).bal : null)));
+
+    /* Même structure : on met à jour les cellules en place pour ne pas perdre la saisie en cours. */
+    table.dataset.sig = [gridY, S.canWrite, tb.rows.length, ...lines.map((l) => l.key)].join('/');
+    const old = $('#cg-grid table');
+    if (!old || old.dataset.sig !== table.dataset.sig) { $('#cg-grid').replaceChildren(table); return; }
+    [...table.rows].forEach((nr, r) => [...nr.cells].forEach((nc, c) => {
+      const oc = old.rows[r].cells[c], ni = nc.querySelector('input'), oi = oc.querySelector('input');
+      oc.className = nc.className;
+      if (ni && oi) { oi.className = ni.className; oi.disabled = ni.disabled; if (oi !== document.activeElement || oi.value === oi.defaultValue) oi.value = oi.defaultValue = ni.defaultValue; }
+      else oc.replaceChildren(...nc.childNodes);
+    }));
+  }
+  function wireGrid() {
+    const host = $('#cg-grid');
+    const lineOf = (key) => chargeLines().find((l) => l.key === key);
+    $('#cg-years').addEventListener('click', (e) => { const b = e.target.closest('[data-year]'); if (b) { gridY = Number(b.dataset.year); renderGrid(); } });
+    host.addEventListener('focusin', (e) => { if (e.target.matches('input')) e.target.select(); });
+    host.addEventListener('change', (e) => {
+      const inp = e.target.closest('input'); if (!inp) return;
+      const v = parseNum(inp.value);
+      if (Number.isNaN(v)) { inp.value = inp.defaultValue; return; }
+      inp.defaultValue = inp.value;
+      applyEdits([[inp.dataset.line, Number(inp.dataset.i), v]]);
     });
-    if (!lines.length) { $('#t-charges-an').replaceChildren(); return; }
-    const money = (v) => [v ? EUR.format(v) : '—'];
-    const rows = lines.map((l) => [[l.lab], ...l.vals.map(money)]);
-    rows.push([['Total'], ...ys.map((y, k) => [EUR.format(lines.reduce((t, l) => t + l.vals[k], 0))])]);
-    $('#t-charges-an').replaceChildren(roTable(['Charge', ...ys.map(String)], rows));
+    host.addEventListener('keydown', (e) => {
+      const inp = e.target.closest('input'); if (!inp || !['Enter', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
+      e.preventDefault();
+      const col = [...host.querySelectorAll(`input[data-i="${inp.dataset.i}"]`)];
+      const next = col[col.indexOf(inp) + (e.key === 'ArrowUp' || (e.key === 'Enter' && e.shiftKey) ? -1 : 1)];
+      if (next) next.focus(); else { inp.blur(); inp.focus(); }
+    });
+    /* Bloc copié depuis un tableur : colonnes vers la droite, lignes vers le bas. */
+    host.addEventListener('paste', (e) => {
+      const inp = e.target.closest('input'); if (!inp) return;
+      const text = e.clipboardData.getData('text').replace(/\r?\n$/, '');
+      if (!/[\t\n]/.test(text)) return;
+      e.preventDefault();
+      const rows = [...host.querySelectorAll('tr')].filter((r) => r.querySelector('input'));
+      const r0 = rows.indexOf(inp.closest('tr')), m0 = Number(inp.dataset.i) % 12, edits = [];
+      text.split(/\r?\n/).forEach((line, r) => line.split('\t').forEach((cell, c) => {
+        const target = rows[r0 + r] && rows[r0 + r].querySelector(`input[data-i="${gridY * 12 + m0 + c}"]`);
+        const v = parseNum(cell.replace(/^\s*-\s*€?\s*$/, ''));
+        if (!target || target.disabled || Number.isNaN(v) || v === parseNum(target.defaultValue)) return;
+        edits.push([target.dataset.line, Number(target.dataset.i), v]);
+      }));
+      inp.value = inp.defaultValue;
+      inp.blur();
+      applyEdits(edits);
+    });
+    host.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-act]'); if (!b) return;
+      if (b.dataset.act === 'auto') { setForces(b.dataset.line, Array.from({ length: 12 }, (_, m) => [gridY * 12 + m, null])); return; }
+      const l = lineOf(b.dataset.line); if (!l) return;
+      const cells = [...l.cells.values()].flat();
+      if (b.dataset.act === 'reset') { writeRows('charges', cells.filter((c) => ymd(c.debut)[0] === gridY).map((c) => c.id), []); return; }
+      const all = [...cells, ...[...l.ones.values()].flat(), ...l.rules];
+      if (window.confirm(`Supprimer la ligne « ${l.lib || CATS[l.cat] || 'Charge'} » pour toutes les années ?`)) writeRows('charges', all.map((c) => c.id), []);
+    });
+    $('#cg-add').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const cat = $('#cg-cat').value, lib = $('#cg-lib').value.trim();
+      if (!S.canWrite || !MONTHS || chargeLines().some((l) => l.cat === cat && l.lib === lib)) return;
+      writeRows('charges', [], [newCell({ cat, lib }, Math.max(MONTHS.first, gridY * 12), 0)]);
+      $('#cg-lib').value = '';
+    });
   }
   function renderTreso() {
     if (!TRESO || $('#v-tresorerie').hidden) return;
@@ -1079,17 +1363,19 @@
     const cfg = TABLES[name], host = $('#t-' + name);
     if (host.contains(document.activeElement) && /INPUT|SELECT/.test(document.activeElement.tagName)) { pending[name] = true; return; }
     pending[name] = false;
-    const rows = [...S[name]].sort((a, b) => ((a[cfg.sort] || '') < (b[cfg.sort] || '') ? -1 : 1));
+    const rows = S[name].filter((r) => name !== 'charges' || !isCell(r)).sort((a, b) => ((a[cfg.sort] || '') < (b[cfg.sort] || '') ? -1 : 1));
+    const makeTable = (list) => {
     const table = document.createElement('table'); table.className = 'ed';
     const thead = table.createTHead().insertRow();
     for (const c of cfg.cols) { const th = document.createElement('th'); th.textContent = c[1]; thead.appendChild(th); }
     if (cfg.stat) thead.appendChild(document.createElement('th')).textContent = 'Statut';
     thead.appendChild(document.createElement('th'));
     const tb = table.createTBody();
-    for (const r of rows) {
+    for (const r of list) {
       const tr = tb.insertRow(); tr.dataset.id = r.id;
       for (const [k, , type, opts] of cfg.cols) {
         const td = tr.insertCell();
+        if (cfg.sansObjet?.(r, k)) { td.className = 'stat'; td.textContent = '—'; continue; }
         let inp;
         if (type === 'select') {
           inp = document.createElement('select');
@@ -1108,6 +1394,12 @@
       if (cfg.dup) { const dup = document.createElement('button'); dup.type = 'button'; dup.className = 'dup'; dup.textContent = '⧉'; dup.title = 'Dupliquer cette ligne'; dup.setAttribute('aria-label', 'Dupliquer cette ligne'); dup.disabled = !S.canWrite; ta.appendChild(dup); }
       ta.appendChild(del);
     }
+    return table;
+    };
+    /* Charges : les calendriers terminés avant le mois en cours sont repliés à part. */
+    const moisCourant = mKey(nowIdx());
+    const fini = (r) => { const d = r.periodicite === 'ponctuel' ? r.debut : r.fin; return name === 'charges' && !!d && d.slice(0, 7) < moisCourant; };
+    const courantes = rows.filter((r) => !fini(r)), finies = rows.filter(fini);
     const foot = document.createElement('div'); foot.className = 'tfoot';
     const figs = tableTotals(name);
     for (const [l, v] of figs) { const f = document.createElement('div'); f.className = 'fig'; const a = document.createElement('span'); a.textContent = l; const b = document.createElement('span'); b.textContent = EUR.format(v); f.append(a, b); foot.appendChild(f); }
@@ -1115,8 +1407,13 @@
     if (cfg.extra) { const ex = document.createElement('button'); ex.type = 'button'; ex.className = 'btn'; ex.textContent = cfg.extra[0]; ex.disabled = !S.canWrite; ex.dataset.extra = name; ex.style.marginLeft = 'auto'; add.style.marginLeft = '0'; foot.appendChild(ex); }
     foot.appendChild(add);
     const kids = [];
-    if (rows.length) { kids.push(table); } else { const e = document.createElement('div'); e.className = 'empty'; e.textContent = cfg.empty; kids.push(e); }
+    if (courantes.length) { kids.push(makeTable(courantes)); } else { const e = document.createElement('div'); e.className = 'empty'; e.textContent = finies.length ? 'Aucun calendrier en cours.' : cfg.empty; kids.push(e); }
     kids.push(foot);
+    if (finies.length) {
+      const d = document.createElement('details'); d.className = 'old'; d.style.marginTop = '16px'; d.open = !!host.querySelector('details.old')?.open;
+      const t = document.createElement('summary'); t.textContent = `Terminés (historique) : ${finies.length}`;
+      d.append(t, makeTable(finies)); kids.push(d);
+    }
     host.replaceChildren(...kids);
   }
   function tableTotals(name) {
@@ -1140,8 +1437,12 @@
       if (!inp || !tr) return;
       const type = cfg.cols.find((c) => c[0] === inp.dataset.k)[2];
       const val = type === 'number' || cfg.cols.find((c) => c[0] === inp.dataset.k)[4] ? (Number(inp.value) || 0) : inp.value.trim();
-      store.update(name, tr.dataset.id, { [inp.dataset.k]: val });
-      const row = S[name].find((r) => r.id === tr.dataset.id); if (row && S.db) row[inp.dataset.k] = val;
+      const patch = { [inp.dataset.k]: val };
+      const row = S[name].find((r) => r.id === tr.dataset.id);
+      /* Un paiement ponctuel n'a pas de date de fin : égale au début, elle le ferait passer pour une saisie de la grille et sortir de cette liste. */
+      if (name === 'charges' && { ...row, ...patch }.periodicite === 'ponctuel') patch.fin = null;
+      store.update(name, tr.dataset.id, patch);
+      if (row && S.db) Object.assign(row, patch);
       onChange(name, true);
     });
     host.addEventListener('focusout', () => setTimeout(() => { if (pending[name] && !host.contains(document.activeElement)) renderTable(name); }, 0));
@@ -1192,7 +1493,7 @@
     renderAnalyse();
     renderLoyers();
     renderTreso();
-    renderChargesAn();
+    renderGrid();
   }
   function showView(v) {
     $$('main > section').forEach((s) => { s.hidden = s.dataset.view !== v; });
@@ -1200,7 +1501,8 @@
     if (v === 'analyse') renderCharts();
     if (v === 'loyers') renderLoyers();
     if (v === 'tresorerie') renderTreso();
-    if (v === 'charges') renderChargesAn();
+    if (v === 'charges') renderGrid();
+    $('main').parentElement.classList.toggle('wide', v === 'charges');
   }
 
   /* ---------- Supabase ---------- */
@@ -1210,7 +1512,17 @@
     const ok = ({ error }) => { if (error) throw error; };
     const touched = ({ data, error }) => { if (error) throw error; if (!data || !data.length) throw { code: '42501' }; };
     const subs = {};
-    const load = async (name) => { const { data, error } = await client.from(name).select('*'); if (error) throw error; return data.map(fromDb); };
+    /* Par pages de 1 000 : la grille des charges dépasse la limite d'une requête Supabase. */
+    const load = async (name) => {
+      const all = [];
+      for (let from = 0; ; from += 1000) {
+        const q = client.from(name).select('*');
+        const { data, error } = name === 'charges' ? await q.order('id').range(from, from + 999) : await q;
+        if (error) throw error;
+        all.push(...data);
+        if (name !== 'charges' || data.length < 1000) return all.map(fromDb);
+      }
+    };
     const refresh = async (name) => { try { const rows = await load(name); (subs[name] || []).forEach((cb) => cb(rows)); } catch (e) { onErr(e); } };
     const loadHyp = async () => { const { data, error } = await client.from('hypotheses').select('data').eq('id', 1).maybeSingle(); if (error) throw error; return data ? data.data : null; };
     const refreshHyp = async () => { try { const d = await loadHyp(); (subs.hypotheses || []).forEach((cb) => cb(d)); } catch (e) { onErr(e); } };
@@ -1220,6 +1532,11 @@
       async add(col, row) { ok(await client.from(col).insert(toDb(row))); await refresh(col); },
       async update(col, id, patch) { touched(await client.from(col).update(toDb(patch)).eq('id', id).select('id')); await refresh(col); },
       async remove(col, id) { touched(await client.from(col).delete().eq('id', id).select('id')); await refresh(col); },
+      async replace(col, ids, rows) {
+        if (rows.length) ok(await client.from(col).insert(rows.map(toDb)));
+        for (let k = 0; k < ids.length; k += 100) touched(await client.from(col).delete().in('id', ids.slice(k, k + 100)).select('id'));
+      },
+      reload: refresh,
       async saveHyp(data) { ok(await client.from('hypotheses').upsert({ id: 1, data })); },
       watch(name, cb) { (subs[name] = subs[name] || []).push(cb); refresh(name); },
       watchHyp(cb) { (subs.hypotheses = subs.hypotheses || []).push(cb); refreshHyp(); },
@@ -1264,7 +1581,7 @@
       S.hyp = { ...DEFAULT_HYP, ...(data || {}) };
       fillHyp(); onChange('hyp');
     });
-    for (const name of Object.keys(TABLES)) db.watch(name, (rows) => { S[name] = rows; onChange(name); });
+    for (const name of Object.keys(TABLES)) db.watch(name, (rows) => { if (gridBusy[name]) return; S[name] = rows; onChange(name); });
     db.listen();
   }
   function connect() {
@@ -1287,6 +1604,7 @@
   /* ---------- démarrage ---------- */
   buildDl('#dl-fiscal', FISCAL); buildDl('#dl-bilan', BILAN); buildHyp();
   for (const n in TABLES) wireTable(n);
+  wireGrid();
   $$('.tab').forEach((t) => t.addEventListener('click', () => { showView(t.dataset.view); try { history.replaceState(null, '', '#' + t.dataset.view); } catch (e) { /* ignoré */ } }));
   $('#r-pas').addEventListener('input', (e) => { sel.pas = Number(e.target.value); sel.prix = null; renderAnalyse(); });
   $('#r-prix').addEventListener('input', (e) => { const v = Number(e.target.value); if (e.target.value !== '' && v > 0) { sel.prix = v; renderAnalyse(); } });
