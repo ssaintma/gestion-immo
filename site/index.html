@@ -380,7 +380,7 @@
       sansObjet: (r, k) => k === 'fin' && r.periodicite === 'ponctuel',
       blank: () => ({ debut: S.hyp.date_achat, fin: '', libelle: '', categorie: 'copro', periodicite: 'mensuel', mois: 1, montant: 0 }), sort: 'debut', add: 'Ajouter une charge', dup: true,
       empty: 'Aucune charge saisie. Ajoute la copropriété, le comptable et la taxe foncière.',
-      stat: (r) => (r.periodicite === 'ponctuel' ? (r.debut && r.debut < S.hyp.date_vente_ref ? 'Payée' : 'À venir') : r.fin && r.fin < S.hyp.date_vente_ref ? 'Terminée' : 'En cours'),
+      stat: (r) => (r.periodicite === 'ponctuel' ? (r.debut && r.debut < today0() ? 'Payée' : 'À venir') : r.fin && r.fin < today0() ? 'Terminée' : r.debut > today0() ? 'À venir' : 'En cours'),
     },
     loyers: {
       cols: [['annee', 'Année', 'number'], ['montant', 'Perçu dans l’année (€)', 'number'], ['libelle', 'Commentaire', 'text']],
@@ -1396,9 +1396,8 @@
     }
     return table;
     };
-    /* Charges : les calendriers terminés avant le mois en cours sont repliés à part. */
-    const moisCourant = mKey(nowIdx());
-    const fini = (r) => { const d = r.periodicite === 'ponctuel' ? r.debut : r.fin; return name === 'charges' && !!d && d.slice(0, 7) < moisCourant; };
+    /* Charges : les paiements passés et les calendriers terminés à la date du jour sont repliés à part. */
+    const fini = (r) => { const d = r.periodicite === 'ponctuel' ? r.debut : r.fin; return name === 'charges' && !!d && d < today0(); };
     const courantes = rows.filter((r) => !fini(r)), finies = rows.filter(fini);
     const foot = document.createElement('div'); foot.className = 'tfoot';
     const figs = tableTotals(name);
@@ -1426,7 +1425,7 @@
     if (name === 'impots') { const ry = Number(ref.slice(0, 4)), ys = ISMODEL ? ISMODEL.years.filter((y) => y.annee < ry) : []; return [['Saisis', ys.filter((y) => y.reel).reduce((a, y) => a + y.is, 0)], ['Estimés (exercices sans saisie)', ys.filter((y) => !y.reel).reduce((a, y) => a + y.is, 0)], ['Total avant la référence', ys.reduce((a, y) => a + y.is, 0)]]; }
     if (name === 'projection') return [['Loyer annuel de l’année de référence', RENT.annualAt(RENT.vy)], ['Loyer annuel un an plus tard', RENT.annualAt(RENT.vy + 1)], ['Loyers des 12 mois suivants', RENT.fwd(0)]];
     if (name === 'versements') return [['Total versé', S.versements.reduce((a, v) => a + n(v.montant), 0)]];
-    const act = S.charges.filter((c) => c.periodicite !== 'ponctuel' && c.debut <= ref && (!c.fin || c.fin >= ref));
+    const act = S.charges.filter((c) => c.periodicite !== 'ponctuel' && c.debut <= today0() && (!c.fin || c.fin >= today0()));
     const by = (cat) => act.filter((c) => c.categorie === cat).reduce((a, c) => a + n(c.montant), 0);
     return [['Copropriété par an', by('copro')], ['Comptable par an', by('comptable')], ['Taxe foncière par an', by('taxe_fonciere')], ['Total en cours par an', act.reduce((a, c) => a + n(c.montant), 0)]];
   }
