@@ -1085,6 +1085,8 @@
     const avant = loanPast(hyp, banque).lignes.map((l) => ({ ...l, date: `${mKey(l.i)}-${jour}`, est: true }));
     return { toutes: [...avant, ...banque], avant, banque };
   }
+  /* Une échéance par mois : leur nombre restant donne la durée. */
+  const duree = (mois) => [mois >= 12 && fmt('ans', Math.floor(mois / 12)), mois % 12 && `${mois % 12} mois`].filter(Boolean).join(' et ') || 'Soldé';
   function renderPret() {
     if ($('#v-pret').hidden) return;
     const { toutes, avant, banque } = lignesPret();
@@ -1108,7 +1110,7 @@
       ['Capital restant dû', eur(restant), restantes.length ? `prochaine échéance le ${fmt('date', restantes[0].date)} : ${eur(restantes[0].v)}` : 'prêt soldé'],
       ['Intérêts restant à payer', eur(tot(restantes, 'int')), `plus ${eur(tot(restantes, 'ins'))} d’assurance`],
       ['Intérêts déjà payés', eur(tot(payees, 'int')), `plus ${eur(tot(payees, 'ins'))} d’assurance${avant.length ? ', en partie estimés' : ''}`],
-      ['Dernière échéance', fmt('date', derniere.date), `${restantes.length} échéance${restantes.length > 1 ? 's' : ''} restante${restantes.length > 1 ? 's' : ''}`],
+      ['Durée restante', duree(restantes.length), restantes.length ? `${restantes.length} échéance${restantes.length > 1 ? 's' : ''}, la dernière le ${fmt('date', derniere.date)}` : `dernière échéance le ${fmt('date', derniere.date)}`],
     ].map(([l, v, sous], k) => {
       const d = document.createElement('div'); d.className = k ? 'tile' : 'tile main';
       for (const [tag, cls, t] of [['div', 'l', l], ['b', 'v', v], ['div', 's', sous]]) { const e = document.createElement(tag); e.className = cls; e.textContent = t; d.appendChild(e); }
