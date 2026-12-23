@@ -154,6 +154,9 @@
   table.cg tr.ex td { background: color-mix(in srgb, var(--ok) 11%, var(--panel)); }
   table.cg tr.tax td { background: color-mix(in srgb, var(--bad) 11%, var(--panel)); }
   table.cg tr.sum td { background: color-mix(in srgb, var(--s2) 16%, var(--panel)); font-weight: 600; }
+  table.ro tr.est td { font-style: italic; color: var(--muted); }
+  table.ro tr.next td { background: var(--soft); font-weight: 600; }
+  #pret-tuiles .l, #pret-tuiles .s { min-height: 0; }
   table.cg tr.bal td.pos { color: var(--ok); font-weight: 600; }
   table.cg tr.bal td.neg { color: var(--bad); font-weight: 600; background: color-mix(in srgb, var(--bad) 11%, var(--panel)); }
   table.cg td.ed { padding: 0; }
@@ -190,6 +193,7 @@
       <button class="tab" role="tab" id="tab-loyers" data-view="loyers" aria-selected="false">Loyers</button>
       <button class="tab" role="tab" id="tab-versements" data-view="versements" aria-selected="false">Versements</button>
       <button class="tab" role="tab" id="tab-tresorerie" data-view="tresorerie" aria-selected="false">Trésorerie</button>
+      <button class="tab" role="tab" id="tab-pret" data-view="pret" aria-selected="false">Prêt</button>
       <button class="tab" role="tab" id="tab-hypotheses" data-view="hypotheses" aria-selected="false">Hypothèses</button>
     </nav>
   </div>
@@ -255,6 +259,17 @@
     <section class="card"><h2>Travaux</h2>
       <p class="note">Montants TTC : la SCI n’est pas assujettie à la TVA, donc la TVA est un coût. « Immobilisé » : le montant s’ajoute au coût du bien et s’amortit à partir de sa date. « Charge » : il est déduit du résultat. Un travail daté après la date de vente de référence est « prévu » et compte dans un scénario s’il est antérieur à la vente.</p>
       <div class="tablewrap" id="t-travaux"></div></section>
+  </section>
+
+  <section class="view" id="v-pret" data-view="pret" hidden>
+    <p class="note" id="pret-vide"></p>
+    <div class="tiles" id="pret-tuiles"></div>
+    <section class="card"><h2>Tableau d’amortissement par année</h2>
+      <p class="note" id="pret-note"></p>
+      <div class="tablewrap" id="t-pret-an"></div></section>
+    <section class="card"><h2>Échéance par échéance</h2>
+      <p class="note">En <i>italique gris</i> : échéances antérieures au tableau de la banque, reconstituées à partir des Hypothèses (bloc Prêt). La prochaine échéance est surlignée.</p>
+      <div class="tablewrap" id="t-pret"></div></section>
   </section>
 
   <section class="view" id="v-charges" data-view="charges" hidden>
@@ -518,6 +533,7 @@
   /* Mensualités déjà payées, reconstituées : échéance constante, sauf pendant le différé où seuls les intérêts et l'assurance sont payés. */
   function loanPast(h, ech) {
     const map = new Map(), int = new Map(), ins = new Map();
+    const lignes = [];
     let total = 0;
     if (ech.length && h.pret_premiere_echeance) {
       const e0 = Math.min(...ech.map((e) => e.i)), normal = ech.find((e) => e.i === e0).v;
@@ -527,11 +543,13 @@
       let crd = h.emprunt;
       for (let i = mIdx(h.pret_premiere_echeance); i < e0; i++) {
         const interets = crd * r, diff = i >= dS && i <= dE, v = diff ? interetsSeuls : normal, a = diff ? Math.max(0, v - interets) : h.assurance_mensuelle;
-        if (!diff) crd -= v - a - interets;
+        const amort = diff ? 0 : v - a - interets;
+        crd -= amort;
         map.set(i, v); int.set(i, interets); ins.set(i, a); total += v;
+        lignes.push({ i, v, int: interets, ins: a, amort, crd });
       }
     }
-    return { map, int, ins, total };
+    return { map, int, ins, total, lignes };
   }
   /* La mensualité courante du tableau d'amortissement (la plus fréquente) est remplacée par celle réellement prélevée, si elle est saisie. */
   function echeanceReelle(h) {
@@ -1053,6 +1071,48 @@
       ilcEnCours = false; renderLoyers();
     }
   }
+  /* Tableau d'amortissement : les échéances de la banque telles quelles, précédées de celles reconstituées avant son début. */
+  function lignesPret() {
+    const h = S.hyp, n = (v) => Number(v) || 0;
+    const banque = S.echeancier.filter((e) => e.date).map((e) => ({ date: e.date, i: mIdx(e.date), v: n(e.echeance), int: n(e.interets), ins: n(e.assurance), amort: n(e.amortissement), crd: n(e.crd), est: false })).sort((a, b) => (a.date < b.date ? -1 : 1));
+    const jour = String(h.pret_premiere_echeance || '').slice(8, 10) || '01';
+    const hyp = { ...h, emprunt: n(h.emprunt), taux_pret_pct: n(h.taux_pret_pct), assurance_mensuelle: n(h.assurance_mensuelle), pret_differe_mois: n(h.pret_differe_mois), pret_differe_mensualite: n(h.pret_differe_mensualite) };
+    const avant = loanPast(hyp, banque).lignes.map((l) => ({ ...l, date: `${mKey(l.i)}-${jour}`, est: true }));
+    return { toutes: [...avant, ...banque], avant, banque };
+  }
+  function renderPret() {
+    if ($('#v-pret').hidden) return;
+    const { toutes, avant, banque } = lignesPret();
+    const eur = (v) => `${NUM.format(Math.abs(v) < 0.005 ? 0 : v)} €`;
+    $('#pret-vide').textContent = toutes.length ? '' : 'Aucun échéancier enregistré : le tableau de la banque se charge dans la table « echeancier » de Supabase.';
+    $$('#v-pret > .card, #pret-tuiles').forEach((e) => { e.hidden = !toutes.length; });
+    if (!toutes.length) return;
+    const auj = today0(), payees = toutes.filter((l) => l.date <= auj), restantes = toutes.filter((l) => l.date > auj);
+    const tot = (list, k) => list.reduce((t, l) => t + l[k], 0);
+    const restant = payees.length ? payees[payees.length - 1].crd : toutes[0].crd + toutes[0].amort;
+    const derniere = toutes[toutes.length - 1];
+    $('#pret-tuiles').replaceChildren(...[
+      ['Capital restant dû', eur(restant), restantes.length ? `prochaine échéance le ${fmt('date', restantes[0].date)} : ${eur(restantes[0].v)}` : 'prêt soldé'],
+      ['Intérêts restant à payer', eur(tot(restantes, 'int')), `plus ${eur(tot(restantes, 'ins'))} d’assurance`],
+      ['Intérêts déjà payés', eur(tot(payees, 'int')), `plus ${eur(tot(payees, 'ins'))} d’assurance${avant.length ? ', en partie estimés' : ''}`],
+      ['Dernière échéance', fmt('date', derniere.date), `${restantes.length} échéance${restantes.length > 1 ? 's' : ''} restante${restantes.length > 1 ? 's' : ''}`],
+    ].map(([l, v, sous], k) => {
+      const d = document.createElement('div'); d.className = k ? 'tile' : 'tile main';
+      for (const [tag, cls, t] of [['div', 'l', l], ['b', 'v', v], ['div', 's', sous]]) { const e = document.createElement(tag); e.className = cls; e.textContent = t; d.appendChild(e); }
+      return d;
+    }));
+    /* Le solde reconstitué ne tombe pas forcément sur celui de la banque : on le dit. */
+    const ecart = avant.length && banque.length ? avant[avant.length - 1].crd - (banque[0].crd + banque[0].amort) : 0;
+    $('#pret-note').textContent = [banque.length ? `Tableau de la banque à partir du ${fmt('date', banque[0].date)}.` : '', avant.length ? 'Les années précédentes sont reconstituées.' : '', Math.abs(ecart) >= 1 ? `Au raccord, le solde reconstitué diffère de ${eur(Math.abs(ecart))} de celui de la banque.` : '', 'La mensualité réellement prélevée et les corrections de la vue des charges ne sont pas reportées ici.'].filter(Boolean).join(' ');
+    const ans = new Map();
+    for (const l of toutes) { const y = l.date.slice(0, 4); (ans.get(y) || ans.set(y, []).get(y)).push(l); }
+    $('#t-pret-an').replaceChildren(roTable(['Année', 'Mensualités', 'Intérêts', 'Assurance', 'Capital remboursé', 'Restant dû en fin d’année'],
+      [...ans].map(([y, list]) => [[y], [eur(tot(list, 'v'))], [eur(tot(list, 'int'))], [eur(tot(list, 'ins'))], [eur(tot(list, 'amort'))], [eur(list[list.length - 1].crd)]])));
+    const detail = roTable(['N°', 'Date', 'Mensualité', 'Intérêts', 'Assurance', 'Capital remboursé', 'Restant dû'],
+      toutes.map((l, k) => [[String(k + 1)], [fmt('date', l.date)], [eur(l.v)], [eur(l.int)], [eur(l.ins)], [eur(l.amort)], [eur(l.crd)]]));
+    toutes.forEach((l, k) => { detail.tBodies[0].rows[k].className = [l.est ? 'est' : '', l === restantes[0] ? 'next' : ''].join(' ').trim(); });
+    $('#t-pret').replaceChildren(detail);
+  }
   function renderLoyers() {
     if (!RENT || $('#v-loyers').hidden) return;
     renderIlc();
@@ -1566,6 +1626,7 @@
     renderLoyers();
     renderTreso();
     renderGrid();
+    renderPret();
   }
   function showView(v) {
     $$('main > section').forEach((s) => { s.hidden = s.dataset.view !== v; });
@@ -1574,6 +1635,7 @@
     if (v === 'loyers') renderLoyers();
     if (v === 'tresorerie') renderTreso();
     if (v === 'charges') renderGrid();
+    if (v === 'pret') renderPret();
     $('main').parentElement.classList.toggle('wide', v === 'charges');
   }
 
@@ -1700,7 +1762,7 @@
   compute(); fillHyp();
   for (const n in TABLES) renderTable(n);
   const start = location.hash.slice(1);
-  showView(['analyse', 'travaux', 'charges', 'loyers', 'versements', 'tresorerie', 'hypotheses'].includes(start) ? start : 'analyse');
+  showView(['analyse', 'travaux', 'charges', 'loyers', 'versements', 'tresorerie', 'pret', 'hypotheses'].includes(start) ? start : 'analyse');
   renderAnalyse();
   renderLoyers();
   renderTreso();
