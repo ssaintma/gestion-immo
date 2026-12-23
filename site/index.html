@@ -157,6 +157,8 @@
   table.ro tr.est td { font-style: italic; color: var(--muted); }
   table.ro tr.next td { background: var(--soft); font-weight: 600; }
   #pret-tuiles .l, #pret-tuiles .s { min-height: 0; }
+  .barre { height: 16px; border-radius: 8px; background: var(--soft); border: 1px solid var(--line); overflow: hidden; }
+  .barre div { height: 100%; background: var(--accent); }
   table.cg tr.bal td.pos { color: var(--ok); font-weight: 600; }
   table.cg tr.bal td.neg { color: var(--bad); font-weight: 600; background: color-mix(in srgb, var(--bad) 11%, var(--panel)); }
   table.cg td.ed { padding: 0; }
@@ -263,6 +265,9 @@
 
   <section class="view" id="v-pret" data-view="pret" hidden>
     <p class="note" id="pret-vide"></p>
+    <section class="card"><h2>Avancement du remboursement</h2>
+      <div class="barre" id="pret-barre" role="progressbar" aria-label="Part du capital remboursée" aria-valuemin="0" aria-valuemax="100"><div></div></div>
+      <p class="note" id="pret-avance"></p></section>
     <div class="tiles" id="pret-tuiles"></div>
     <section class="card"><h2>Tableau d’amortissement par année</h2>
       <p class="note" id="pret-note"></p>
@@ -1091,6 +1096,14 @@
     const tot = (list, k) => list.reduce((t, l) => t + l[k], 0);
     const restant = payees.length ? payees[payees.length - 1].crd : toutes[0].crd + toutes[0].amort;
     const derniere = toutes[toutes.length - 1];
+    /* Part du capital emprunté déjà remboursée, d'après le solde restant dû. */
+    const emprunt = Number(S.hyp.emprunt) || toutes[0].crd + toutes[0].amort;
+    const rembourse = Math.max(0, emprunt - restant), part = emprunt > 0 ? Math.min(1, rembourse / emprunt) : 0;
+    const pourcent = nf({ style: 'percent', maximumFractionDigits: 1 }).format(part);
+    $('#pret-barre div').style.width = `${part * 100}%`;
+    $('#pret-barre').setAttribute('aria-valuenow', String(Math.round(part * 100)));
+    $('#pret-barre').setAttribute('aria-valuetext', `${pourcent} du capital remboursé`);
+    $('#pret-avance').textContent = `${pourcent} du capital remboursé : ${eur(rembourse)} sur ${eur(emprunt)}.${avant.length ? ` ${payees.length} échéances passées sur ${toutes.length}.` : ''}`;
     $('#pret-tuiles').replaceChildren(...[
       ['Capital restant dû', eur(restant), restantes.length ? `prochaine échéance le ${fmt('date', restantes[0].date)} : ${eur(restantes[0].v)}` : 'prêt soldé'],
       ['Intérêts restant à payer', eur(tot(restantes, 'int')), `plus ${eur(tot(restantes, 'ins'))} d’assurance`],
